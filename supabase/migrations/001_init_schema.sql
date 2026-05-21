@@ -181,7 +181,7 @@ DECLARE
   i INT;
 BEGIN
   FOR i IN 1..6 LOOP
-    result := result || substr(chars, floor(random() * length(chars)) + 1, 1);
+    result := result || substr(chars, (floor(random() * length(chars)) + 1)::INT, 1);
   END LOOP;
   RETURN result;
 END;
@@ -202,6 +202,44 @@ CREATE TRIGGER bookings_set_pnr_before_insert
 BEFORE INSERT ON bookings
 FOR EACH ROW
 EXECUTE FUNCTION set_pnr_code();
+
+-- Enforce cancellation policy at the database level.
+CREATE OR REPLACE FUNCTION reject_late_booking_cancellation()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_departs_at TIMESTAMP WITH TIME ZONE;
+BEGIN
+  IF NEW.status = 'cancelled' AND OLD.status <> 'cancelled' THEN
+    SELECT departs_at INTO v_departs_at FROM flights WHERE id = NEW.flight_id;
+
+    IF v_departs_at < CURRENT_TIMESTAMP + INTERVAL '2 hours' THEN
+      RAISE EXCEPTION 'Cannot cancel booking within 2 hours of departure';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER bookings_reject_late_cancellation
+BEFORE UPDATE OF status ON bookings
+FOR EACH ROW
+EXECUTE FUNCTION reject_late_booking_cancellation();
+
+-- Publish seat changes for Supabase Realtime subscriptions.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime')
+    AND NOT EXISTS (
+      SELECT 1
+      FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = 'seats'
+    ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE seats;
+  END IF;
+END $$;
 
 -- Create trigger for updated_at timestamp
 CREATE OR REPLACE FUNCTION update_timestamp()

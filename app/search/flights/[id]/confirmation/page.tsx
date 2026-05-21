@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useUserStore } from "@/store/userStore";
@@ -17,16 +19,11 @@ export default function ConfirmationPage() {
   const [booking, setBooking] = useState<BookingDetails | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchBookingDetails = useCallback(async () => {
     if (!bookingId || !user) {
-      router.push("/");
       return;
     }
 
-    fetchBookingDetails();
-  }, [bookingId, user]);
-
-  const fetchBookingDetails = async () => {
     try {
       setIsLoading(true);
 
@@ -41,7 +38,7 @@ export default function ConfirmationPage() {
         `
         )
         .eq("id", bookingId)
-        .eq("user_id", user!.id)
+        .eq("user_id", user.id)
         .single();
 
       if (bookingError) throw bookingError;
@@ -53,7 +50,16 @@ export default function ConfirmationPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [bookingId, router, supabase, user]);
+
+  useEffect(() => {
+    if (!bookingId || !user) {
+      router.push("/");
+      return;
+    }
+
+    fetchBookingDetails();
+  }, [bookingId, fetchBookingDetails, router, user]);
 
   const handleDownloadBooking = () => {
     if (!booking) return;

@@ -68,7 +68,14 @@ export default function SearchPage() {
         class: formData.class as "economy" | "business" | "first",
       });
       setCurrentBookingStep("results");
-      router.push("/search/results");
+      const params = new URLSearchParams({
+        origin: formData.origin,
+        destination: formData.destination,
+        departureDate: formData.departureDate,
+        passengerCount: String(formData.passengerCount),
+        class: formData.class,
+      });
+      router.push(`/search/results?${params.toString()}`);
     } catch (error) {
       console.error("Search error:", error);
       showToast("Error searching flights. Please try again.", "error");

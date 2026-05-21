@@ -1,414 +1,253 @@
-# Flight Booking Web Application - PWA
+# Flight Management Web App
 
-A modern, fully responsive Progressive Web App (PWA) for searching, booking, and managing flight reservations. Built with Next.js 14, Supabase, and Zustand.
+A responsive flight management Progressive Web App built for the internship technical assignment. The app lets authenticated passengers search flights, select seats, enter passenger details, confirm bookings, reschedule trips, cancel bookings, and view cached booking data offline.
 
-## 🚀 Features
+## Tech Stack
 
-- **Flight Search & Booking**: Search flights by origin, destination, date, and passenger count
-- **Interactive Seat Selection**: Visual aircraft seat map with real-time availability updates via Supabase Realtime
-- **Passenger Management**: Collect and manage passenger details with secure passport storage
-- **Booking Management**: View, reschedule, and cancel bookings with PNR codes
-- **Progressive Web App**: Installable app with offline support and push notifications
-- **Responsive Design**: Optimized for mobile, tablet, and desktop devices
-- **Secure Authentication**: Supabase Auth integration with session management
-- **Real-time Updates**: Live seat availability using Supabase Realtime subscriptions
+- Next.js 14 App Router
+- TypeScript
+- Supabase PostgreSQL, Auth, RLS, RPC, and Realtime
+- Zustand with `persist`
+- Tailwind CSS
+- `next-pwa` for installability and offline support
+- Lucide React icons
 
-## 📋 Tech Stack
+## Features
 
-- **Frontend**: Next.js 14+ (App Router), React 18, TypeScript
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth
-- **State Management**: Zustand with persist middleware
-- **Styling**: Tailwind CSS
-- **PWA**: next-pwa with Workbox
-- **UI Icons**: Lucide React
+- Flight search by origin, destination, date, passenger count, and class
+- Server-rendered flight results using Supabase server client
+- Interactive aircraft seat map with economy, business, and first class zones
+- Live seat availability updates through Supabase Realtime
+- Atomic seat reservation RPC to prevent double booking
+- Multi-passenger booking form
+- PNR confirmation page with booking details
+- My Bookings page with confirmed, rescheduled, and cancelled statuses
+- Same-route rescheduling with fare difference calculation
+- Atomic cancellation RPC that frees the seat
+- DB-level cancellation block within 2 hours of departure
+- Offline-readable cached bookings
+- Install prompt and PWA manifest/icons
 
-## 🛠 Local Setup
+## Local Setup
 
-### Prerequisites
-
-- Node.js 18+ and npm/yarn
-- Supabase project (free tier available at https://supabase.com)
-
-### 1. Clone the Repository
-
-```bash
-git clone <your-repo-url>
-cd Flight_Booking
-```
-
-### 2. Install Dependencies
+### 1. Install Dependencies
 
 ```bash
 npm install
-# or
-yarn install
 ```
 
-### 3. Configure Supabase
+### 2. Configure Environment Variables
 
-#### Create a Supabase Project
-1. Go to https://supabase.com and sign up
-2. Create a new project
-3. Go to Project Settings → API Keys
-4. Copy your `Project URL` and `anon public key`
-
-#### Set Environment Variables
-
-Copy `.env.example` to `.env.local` and fill in your Supabase credentials:
+Create `.env.local` from the example file:
 
 ```bash
 cp .env.example .env.local
 ```
 
-Edit `.env.local`:
+Fill in:
+
 ```env
-NEXT_PUBLIC_SUPABASE_URL=your_project_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+DATABASE_URL=postgresql://postgres:your_password@db.your_project_ref.supabase.co:5432/postgres
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-#### Run Database Migrations
+Only the `NEXT_PUBLIC_*` values are exposed to the browser. The service role key is reserved for server-side usage and should never be committed.
 
-1. In your Supabase project, go to SQL Editor
-2. Create a new query and run the SQL from:
-   - `supabase/migrations/001_init_schema.sql`
-   - `supabase/migrations/002_rpc_functions.sql`
-   - `supabase/migrations/003_seed_data.sql`
+### 3. Apply Supabase Migrations
 
-Or use the Supabase CLI:
-```bash
-npm install -g supabase
-supabase link --project-ref your_project_ref
-supabase db push
+Run the SQL files in this order from the Supabase SQL editor:
+
+```text
+supabase/migrations/001_init_schema.sql
+supabase/migrations/002_rpc_functions.sql
+supabase/migrations/003_seed_data.sql
 ```
 
-### 4. Run Development Server
+The migrations create:
+
+- `flights`
+- `seats`
+- `bookings`
+- `passengers`
+- `reschedules`
+- RLS policies
+- RPC functions
+- cancellation trigger
+- Realtime publication for `seats`
+- 8 seeded flights across 4 routes with seat maps
+
+### 4. Run Locally
 
 ```bash
 npm run dev
-# or
-yarn dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open:
 
-## 📱 Demo Credentials
-
-After running the seed script, use these credentials to test:
-
-- **Email**: test@example.com
-- **Password**: Test@123456
-
-## 🏗 Project Structure
-
-```
-Flight_Booking/
-├── app/
-│   ├── layout.tsx                 # Root layout with providers
-│   ├── layout.client.tsx          # Client-side layout wrapper
-│   ├── page.tsx                   # Home/Search page
-│   ├── globals.css                # Global styles
-│   ├── auth/
-│   │   ├── login/page.tsx         # Login page
-│   │   └── signup/page.tsx        # Signup page
-│   ├── search/
-│   │   ├── results/page.tsx       # Flight results page
-│   │   └── flights/[id]/
-│   │       ├── seats/page.tsx     # Seat selection page
-│   │       ├── passengers/page.tsx # Passenger details page
-│   │       └── confirmation/page.tsx # Booking confirmation
-│   └── bookings/page.tsx          # My Bookings page
-├── components/
-│   ├── layout/
-│   │   └── Navigation.tsx         # Navigation bar
-│   ├── common/
-│   │   └── Toast.tsx              # Toast notifications
-│   └── pwa/
-│       └── InstallPrompt.tsx      # PWA install banner
-├── lib/
-│   └── supabase/
-│       ├── client.ts              # Client-side Supabase
-│       └── server.ts              # Server-side Supabase
-├── store/
-│   ├── flightStore.ts             # Flight/booking state
-│   └── userStore.ts               # User/auth state
-├── types/
-│   └── index.ts                   # TypeScript types
-├── public/
-│   ├── manifest.json              # PWA manifest
-│   ├── icon-192x192.png           # PWA icon
-│   └── icon-512x512.png           # PWA icon
-├── supabase/
-│   └── migrations/
-│       ├── 001_init_schema.sql    # Database schema
-│       ├── 002_rpc_functions.sql  # RPC functions
-│       └── 003_seed_data.sql      # Seed data
-├── tsconfig.json                  # TypeScript config
-├── tailwind.config.js             # Tailwind CSS config
-├── next.config.js                 # Next.js config with PWA
-├── .env.example                   # Environment variables template
-└── README.md                       # This file
+```text
+http://localhost:3000
 ```
 
-## 🗄 Database Schema
+### 5. Verify Before Submission
 
-### Tables
-
-- **flights**: Flight information (flight_no, origin, destination, times, price, status)
-- **seats**: Aircraft seats with availability and pricing
-- **bookings**: User bookings with PNR codes and total price
-- **passengers**: Passenger details linked to bookings
-- **reschedules**: Rescheduling history
-
-### Key Features
-
-- **Row Level Security (RLS)**: Users can only access their own bookings
-- **RPC Functions**:
-  - `lock_seat_and_create_booking()`: Atomic seat locking and booking creation
-  - `cancel_booking_with_check()`: Cancellation with 2-hour rule enforcement
-  - `reschedule_booking()`: Flight rescheduling with fare calculations
-- **Realtime Subscriptions**: Live seat availability updates
-- **Constraints**: Price validation, departure time checks, cancellation rules
-
-## 🧠 Zustand Store Structure
-
-### `useFlightStore`
-- **Persisted**: Search query, booking step, passenger form data
-- **Non-persisted**: Seat selections, optimistic updates
-- Excludes sensitive data (passport numbers) from localStorage
-
-```typescript
-{
-  searchQuery: SearchQuery | null,
-  selectedFlight: Flight | null,
-  selectedSeat: Seat | null,
-  currentBookingStep: 'search' | 'results' | 'seatSelection' | 'passengerDetails' | 'confirmation',
-  passengerFormData: Record<string, unknown>,
-  optimisticSeats: Set<string>,
-  // ... actions
-}
-```
-
-### `useUserStore`
-- **Persisted**: Session token, cached bookings
-- **Non-persisted**: User info, loading state
-- Handles auth state and booking cache
-
-```typescript
-{
-  user: AuthUser | null,
-  isAuthenticated: boolean,
-  cachedBookings: BookingDetails[],
-  sessionToken: string | null,
-  // ... actions
-}
-```
-
-## 🔐 Security
-
-- ✅ No secrets exposed in frontend code
-- ✅ Supabase RLS policies enforce user isolation
-- ✅ Service role key used only on server
-- ✅ Passport numbers stored securely in Supabase
-- ✅ Passenger data excluded from Zustand persist
-- ✅ Environment variables in `.env.local` (not committed)
-
-## 📲 PWA Configuration
-
-### Installability
-
-- ✅ Valid manifest.json with icons (192x192, 512x512)
-- ✅ Maskable icons for home screen
-- ✅ Web app capable meta tags
-- ✅ Install prompt banner for mobile
-
-### Caching Strategy
-
-- **Network First** (API): Supabase API calls
-- **Cache First** (Assets): Static files, images
-- **Stale While Revalidate** (Flight data): Cached results
-
-### Offline Support
-
-- ✅ My Bookings readable offline using cached data
-- ✅ Offline fallback page
-- ✅ Service worker with workbox
-
-### Lighthouse Audit
-
-Run PWA audit:
 ```bash
+npm run type-check
+npm run lint
 npm run build
-npm run start
-# Open Chrome DevTools → Lighthouse → PWA audit
 ```
 
-Target: **≥ 90 score**
+Current verification status:
 
-## 🚀 Deployment to Vercel
+- TypeScript check passes
+- ESLint passes
+- Production build passes
 
-### 1. Create Vercel Account
+## Demo Account
 
-Go to https://vercel.com and sign up
+The seed script attempts to create a demo user:
 
-### 2. Connect Repository
+```text
+Email: test@example.com
+Password: Test@123456
+```
+
+If Supabase Auth blocks direct seeded users in a hosted project, create the same test user manually from Supabase Auth or use the signup screen.
+
+## Architecture Decisions
+
+### Server Components for Data Fetching
+
+The flight results, seat selection, and bookings pages use Server Components for initial Supabase reads:
+
+- `app/search/results/page.tsx`
+- `app/search/flights/[id]/seats/page.tsx`
+- `app/bookings/page.tsx`
+
+Interactive behavior is split into client components:
+
+- `ResultsClient.tsx`
+- `SeatSelectionClient.tsx`
+- `BookingsClient.tsx`
+
+This keeps the first data load server-side while still allowing Zustand, Realtime subscriptions, modals, and optimistic UI on the client.
+
+### Supabase Security Model
+
+RLS is enabled on all required tables. Public flight and seat reads are allowed because users need to search inventory before booking. User-owned records are protected through policies on `bookings`, `passengers`, and `reschedules`.
+
+The main booking operations are handled through RPC functions:
+
+- `lock_seat_and_create_booking(p_flight_id, p_seat_id, p_passengers)`
+- `cancel_booking_with_check(p_booking_id)`
+- `reschedule_booking(p_booking_id, p_new_flight_id, p_new_seat_id)`
+
+The RPC functions derive the current user from `auth.uid()` instead of trusting a user ID from the browser. They also validate seat-flight relationships, calculate prices in the database, and use row locks for seat availability checks.
+
+### Seat Reservation and Race Conditions
+
+Seat booking uses `SELECT ... FOR UPDATE` inside the RPC before inserting a booking. This prevents two concurrent users from successfully reserving the same seat.
+
+Seat availability changes are published through Supabase Realtime, and the seat map subscribes to the `seats` table for live updates.
+
+### Zustand Store Design
+
+`useFlightStore` keeps the in-progress booking flow:
+
+- active search query
+- selected flight
+- selected seat
+- current booking step
+- passenger form data
+- optimistic seat selection state
+
+It uses `partialize` so sensitive passport numbers are not written to localStorage.
+
+`useUserStore` keeps auth/session state and cached bookings. Only the session token is persisted through Zustand. Bookings used for offline viewing are cached separately in localStorage.
+
+### PWA Strategy
+
+The app uses `next-pwa` with:
+
+- `StaleWhileRevalidate` for Supabase REST reads
+- `CacheFirst` for static Next.js assets and images
+- `/offline` as the document fallback page
+- manifest icons at 192x192 and 512x512
+- install prompt banner for supported browsers
+
+The My Bookings page falls back to the last cached booking data if network loading fails.
+
+## Database Notes
+
+The schema includes:
+
+- price constraints
+- departure-before-arrival constraint
+- unique flight numbers
+- unique seats per flight
+- generated 6-character PNR codes
+- DB trigger that rejects cancellations within 2 hours of departure
+
+Rescheduling is limited to alternative flights on the same route. If the new flight is more expensive, the fee is calculated from the fare difference multiplied by passenger count.
+
+## Deployment from Terminal
+
+Install and login to Vercel CLI:
 
 ```bash
 npm install -g vercel
+vercel login
+```
+
+Create/link the project:
+
+```bash
 vercel
 ```
 
-Or connect directly via GitHub:
-1. Go to Vercel Dashboard
-2. New Project → Import Git Repository
-3. Select your repository
+Add production environment variables:
 
-### 3. Configure Environment Variables
-
-In Vercel Project Settings → Environment Variables, add:
-```
-NEXT_PUBLIC_SUPABASE_URL=...
-NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-SUPABASE_SERVICE_ROLE_KEY=...
+```bash
+vercel env add NEXT_PUBLIC_SUPABASE_URL production
+vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
+vercel env add SUPABASE_SERVICE_ROLE_KEY production
+vercel env add NEXT_PUBLIC_APP_URL production
 ```
 
-### 4. Deploy
+Deploy:
 
 ```bash
 vercel --prod
 ```
 
-Your app will be available at: `https://your-app.vercel.app`
+After receiving the production URL, update `NEXT_PUBLIC_APP_URL` to that URL and deploy once more.
 
-## 📊 Key Features Implementation
+## Trade-offs and Incomplete Items
 
-### ✅ Flight Search & Booking
-- Origin/destination selection with 4 demo routes
-- Date picker with validation
-- Passenger count selector
-- Class selection (economy, business, first)
+- Payment is simulated. The app calculates fares and fees but does not integrate a real payment provider.
+- A single selected seat represents the booking. Multiple passengers are stored, but group seat assignment is not implemented as multiple seat selections.
+- The seed user insert can be environment-dependent on hosted Supabase projects. Manual user creation may be needed.
+- PWA support is implemented, but the final Lighthouse PWA score depends on the deployed environment and should be captured after Vercel deployment.
+- Email confirmations, boarding passes, and airline check-in workflows are outside the scope of this assignment.
 
-### ✅ Seat Selection
-- Visual seat map with row/column layout
-- Real-time updates via Supabase Realtime
-- Class-based pricing and visual separation
-- Optimistic seat selection
+## Useful Commands
 
-### ✅ Passenger Management
-- Full name, passport, nationality, DOB collection
-- Passenger data linked to bookings
-- Secure passport storage
-
-### ✅ Booking Management
-- PNR code generation (6-character alphanumeric)
-- Reschedule with fare calculation
-- Cancel with 2-hour enforcement
-- Booking history and status tracking
-
-### ✅ Responsive Design
-- Mobile-first design
-- Touch-friendly seat map with horizontal scrolling
-- Responsive grid layouts
-- Adaptive font sizes
-
-### ✅ PWA Features
-- Installable on all platforms
-- Offline reading of cached bookings
-- Push notification ready
-- Fast load times with Workbox caching
-
-## 🐛 Troubleshooting
-
-### Database Migrations Failed
-- Check Supabase SQL syntax
-- Ensure RLS is enabled on all tables
-- Verify foreign key relationships
-
-### Authentication Issues
-- Clear localStorage and cookies
-- Check email confirmation status in Supabase Auth
-- Verify NEXT_PUBLIC_SUPABASE_URL and key
-
-### Seat Map Not Updating
-- Check Supabase Realtime is enabled
-- Verify Realtime permissions in RLS
-- Check browser console for subscription errors
-
-### Build Errors
-- Delete `.next` folder: `rm -rf .next`
-- Clear cache: `npm cache clean --force`
-- Reinstall: `rm -rf node_modules && npm install`
-
-## 📝 API & RPC Functions
-
-### lock_seat_and_create_booking
-```sql
-SELECT lock_seat_and_create_booking(
-  p_user_id, p_flight_id, p_seat_id,
-  p_total_price, p_passenger_name, p_passport_no,
-  p_nationality, p_dob
-)
+```bash
+npm run dev
+npm run type-check
+npm run lint
+npm run build
+npm run start
 ```
 
-Returns: `{ success: boolean, booking_id: UUID, pnr_code: string, error?: string }`
+## Submission Checklist
 
-### cancel_booking_with_check
-```sql
-SELECT cancel_booking_with_check(p_booking_id, p_user_id)
-```
+- Supabase migrations are included in `supabase/migrations`
+- `.env.example` lists required variables
+- README includes setup and architecture notes
+- TypeScript, lint, and production build pass
+- Vercel production URL should be added before submission
+- Lighthouse PWA screenshot should be added after deployment if claiming the bonus score
 
-Returns: `{ success: boolean, error?: string }`
-
-### reschedule_booking
-```sql
-SELECT reschedule_booking(
-  p_booking_id, p_user_id, p_new_flight_id, p_new_seat_id
-)
-```
-
-Returns: `{ success: boolean, fee_charged: number, new_total_price: number, error?: string }`
-
-## 🎯 Evaluation Criteria Checklist
-
-- ✅ Database schema with proper constraints
-- ✅ RLS policies enforcing user isolation
-- ✅ RPC functions with atomic operations
-- ✅ Seat-locking prevents double-booking
-- ✅ 2-hour cancellation rule enforced at DB level
-- ✅ Interactive seat map with Realtime updates
-- ✅ Zustand store with proper persist middleware
-- ✅ Sensitive data (passport) excluded from localStorage
-- ✅ TypeScript throughout with no `any` types
-- ✅ Responsive mobile/tablet/desktop design
-- ✅ Clean component architecture
-- ✅ Meaningful Git commit history
-- ✅ PWA manifest with valid icons
-- ✅ Offline support for bookings page
-- ✅ Seed data with 8 flights and full seat maps
-- ✅ Test user credentials provided
-
-## 📄 Submission
-
-For submission, include:
-
-1. GitHub repository link (public)
-2. `.env.example` with all required variables
-3. `supabase/migrations/` folder with SQL files
-4. `README.md` with setup instructions
-5. Vercel deployment URL
-6. Lighthouse PWA screenshot
-7. Test user credentials (in README)
-
-## 📜 License
-
-This project is created for educational purposes as part of an internship assignment.
-
-## 🤝 Support
-
-For issues or questions, please refer to:
-- Supabase Docs: https://supabase.com/docs
-- Next.js Docs: https://nextjs.org/docs
-- Zustand Docs: https://github.com/pmndrs/zustand
-- Tailwind CSS: https://tailwindcss.com/docs

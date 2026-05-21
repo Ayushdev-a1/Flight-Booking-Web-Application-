@@ -21,47 +21,56 @@ export default function PassengerDetailsPage() {
   const flightId = params.id as string;
   const supabase = createClient();
 
-  const { selectedFlight, selectedSeat, passengerFormData, setPassengerFormData, setCurrentBookingStep } =
+  const { selectedFlight, selectedSeat, searchQuery, passengerFormData, setPassengerFormData, setCurrentBookingStep } =
     useFlightStore();
   const { isAuthenticated, user } = useUserStore();
   const [isLoading, setIsLoading] = useState(false);
-  const [passengerData, setPassengerData] = useState<PassengerData>({
-    full_name: (passengerFormData?.full_name as string) || "",
-    passport_no: (passengerFormData?.passport_no as string) || "",
-    nationality: (passengerFormData?.nationality as string) || "",
-    dob: (passengerFormData?.dob as string) || "",
-  });
+  const passengerCount = Math.max(1, Math.min(searchQuery?.passengerCount || 1, 6));
+  const savedPassengers = Array.isArray(passengerFormData?.passengers)
+    ? (passengerFormData.passengers as Partial<PassengerData>[])
+    : [];
+  const [passengers, setPassengers] = useState<PassengerData[]>(
+    Array.from({ length: passengerCount }, (_, index) => ({
+      full_name: savedPassengers[index]?.full_name || "",
+      passport_no: "",
+      nationality: savedPassengers[index]?.nationality || "",
+      dob: savedPassengers[index]?.dob || "",
+    }))
+  );
+  const totalPrice =
+    ((selectedFlight?.base_price || 0) + (selectedSeat?.extra_fee || 0)) *
+    passengers.length;
 
   if (!isAuthenticated || !selectedFlight || !selectedSeat || !user) {
     return null;
   }
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (
+    index: number,
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => {
     const { name, value } = e.target;
-    setPassengerData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setPassengers((prev) =>
+      prev.map((passenger, passengerIndex) =>
+        passengerIndex === index ? { ...passenger, [name]: value } : passenger
+      )
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     // Validation
-    if (!passengerData.full_name.trim()) {
-      showToast("Please enter passenger name", "error");
-      return;
-    }
-    if (!passengerData.passport_no.trim()) {
-      showToast("Please enter passport number", "error");
-      return;
-    }
-    if (!passengerData.nationality.trim()) {
-      showToast("Please select nationality", "error");
-      return;
-    }
-    if (!passengerData.dob) {
-      showToast("Please enter date of birth", "error");
+    const incompletePassengerIndex = passengers.findIndex(
+      (passenger) =>
+        !passenger.full_name.trim() ||
+        !passenger.passport_no.trim() ||
+        !passenger.nationality.trim() ||
+        !passenger.dob
+    );
+
+    if (incompletePassengerIndex >= 0) {
+      showToast(`Please complete passenger ${incompletePassengerIndex + 1} details`, "error");
       return;
     }
 
@@ -70,26 +79,19 @@ export default function PassengerDetailsPage() {
 
       // Save form data to store (excluding passport for security)
       setPassengerFormData({
-        full_name: passengerData.full_name,
-        nationality: passengerData.nationality,
-        dob: passengerData.dob,
+        passengers: passengers.map(({ full_name, nationality, dob }) => ({
+          full_name,
+          nationality,
+          dob,
+        })),
       });
-
-      // Calculate total price
-      const totalPrice =
-        (selectedFlight.base_price || 0) + (selectedSeat.extra_fee || 0);
 
       // Call the RPC function to lock seat and create booking
       const { data, error } = await supabase
         .rpc("lock_seat_and_create_booking", {
-          p_user_id: user.id,
           p_flight_id: selectedFlight.id,
           p_seat_id: selectedSeat.id,
-          p_total_price: totalPrice,
-          p_passenger_name: passengerData.full_name,
-          p_passport_no: passengerData.passport_no,
-          p_nationality: passengerData.nationality,
-          p_dob: passengerData.dob,
+          p_passengers: passengers,
         });
 
       if (error) {
@@ -148,84 +150,95 @@ export default function PassengerDetailsPage() {
           {/* Form */}
           <div className="lg:col-span-2">
             <form onSubmit={handleSubmit} className="card p-8 space-y-6">
-              {/* Full Name */}
-              <div>
-                <label htmlFor="full_name" className="block text-sm font-medium text-gray-700 mb-2">
-                  <User size={16} className="inline mr-2" />
-                  Full Name (as in passport)
-                </label>
-                <input
-                  id="full_name"
-                  type="text"
-                  name="full_name"
-                  value={passengerData.full_name}
-                  onChange={handleChange}
-                  className="input"
-                  placeholder="John Doe"
-                  disabled={isLoading}
-                  required
-                />
-              </div>
-
-              {/* Passport Number */}
-              <div>
-                <label htmlFor="passport_no" className="block text-sm font-medium text-gray-700 mb-2">
-                  Passport Number
-                </label>
-                <input
-                  id="passport_no"
-                  type="text"
-                  name="passport_no"
-                  value={passengerData.passport_no}
-                  onChange={handleChange}
-                  className="input"
-                  placeholder="AB1234567"
-                  disabled={isLoading}
-                  required
-                />
-                <p className="text-xs text-gray-500 mt-1">This information is encrypted and secure</p>
-              </div>
-
-              {/* Nationality */}
-              <div>
-                <label htmlFor="nationality" className="block text-sm font-medium text-gray-700 mb-2">
-                  Nationality
-                </label>
-                <select
-                  id="nationality"
-                  name="nationality"
-                  value={passengerData.nationality}
-                  onChange={handleChange}
-                  className="input"
-                  disabled={isLoading}
-                  required
+              {passengers.map((passenger, index) => (
+                <section
+                  key={index}
+                  className="space-y-5 border-b border-gray-200 pb-6 last:border-b-0 last:pb-0"
                 >
-                  <option value="">Select nationality</option>
-                  {nationalities.map((nat) => (
-                    <option key={nat.code} value={nat.code}>
-                      {nat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <h2 className="text-lg font-bold text-gray-900">
+                    Passenger {index + 1}
+                  </h2>
 
-              {/* Date of Birth */}
-              <div>
-                <label htmlFor="dob" className="block text-sm font-medium text-gray-700 mb-2">
-                  Date of Birth
-                </label>
-                <input
-                  id="dob"
-                  type="date"
-                  name="dob"
-                  value={passengerData.dob}
-                  onChange={handleChange}
-                  className="input"
-                  disabled={isLoading}
-                  required
-                  max={new Date().toISOString().split("T")[0]}
-                />
-              </div>
+                  {/* Full Name */}
+                  <div>
+                    <label htmlFor={`full_name_${index}`} className="block text-sm font-medium text-gray-700 mb-2">
+                      <User size={16} className="inline mr-2" />
+                      Full Name (as in passport)
+                    </label>
+                    <input
+                      id={`full_name_${index}`}
+                      type="text"
+                      name="full_name"
+                      value={passenger.full_name}
+                      onChange={(event) => handleChange(index, event)}
+                      className="input"
+                      placeholder="John Doe"
+                      disabled={isLoading}
+                      required
+                    />
+                  </div>
+
+                  {/* Passport Number */}
+                  <div>
+                    <label htmlFor={`passport_no_${index}`} className="block text-sm font-medium text-gray-700 mb-2">
+                      Passport Number
+                    </label>
+                    <input
+                      id={`passport_no_${index}`}
+                      type="text"
+                      name="passport_no"
+                      value={passenger.passport_no}
+                      onChange={(event) => handleChange(index, event)}
+                      className="input"
+                      placeholder="AB1234567"
+                      disabled={isLoading}
+                      required
+                    />
+                    <p className="text-xs text-gray-500 mt-1">This information is encrypted and secure</p>
+                  </div>
+
+                  {/* Nationality */}
+                  <div>
+                    <label htmlFor={`nationality_${index}`} className="block text-sm font-medium text-gray-700 mb-2">
+                      Nationality
+                    </label>
+                    <select
+                      id={`nationality_${index}`}
+                      name="nationality"
+                      value={passenger.nationality}
+                      onChange={(event) => handleChange(index, event)}
+                      className="input"
+                      disabled={isLoading}
+                      required
+                    >
+                      <option value="">Select nationality</option>
+                      {nationalities.map((nat) => (
+                        <option key={nat.code} value={nat.code}>
+                          {nat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Date of Birth */}
+                  <div>
+                    <label htmlFor={`dob_${index}`} className="block text-sm font-medium text-gray-700 mb-2">
+                      Date of Birth
+                    </label>
+                    <input
+                      id={`dob_${index}`}
+                      type="date"
+                      name="dob"
+                      value={passenger.dob}
+                      onChange={(event) => handleChange(index, event)}
+                      className="input"
+                      disabled={isLoading}
+                      required
+                      max={new Date().toISOString().split("T")[0]}
+                    />
+                  </div>
+                </section>
+              ))}
 
               {/* Submit Button */}
               <button
@@ -287,19 +300,27 @@ export default function PassengerDetailsPage() {
               {/* Price */}
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Passengers:</span>
+                  <span className="font-medium">{passengers.length}</span>
+                </div>
+                <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Base Price:</span>
-                  <span className="font-medium">${selectedFlight.base_price.toFixed(2)}</span>
+                  <span className="font-medium">
+                    ${(selectedFlight.base_price * passengers.length).toFixed(2)}
+                  </span>
                 </div>
                 {selectedSeat.extra_fee > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-600">Seat Upgrade:</span>
-                    <span className="font-medium">${selectedSeat.extra_fee.toFixed(2)}</span>
+                    <span className="font-medium">
+                      ${(selectedSeat.extra_fee * passengers.length).toFixed(2)}
+                    </span>
                   </div>
                 )}
                 <div className="flex justify-between text-lg font-bold pt-3 border-t border-gray-200">
                   <span>Total:</span>
                   <span className="text-blue-600">
-                    ${(selectedFlight.base_price + selectedSeat.extra_fee).toFixed(2)}
+                    ${totalPrice.toFixed(2)}
                   </span>
                 </div>
               </div>

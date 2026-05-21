@@ -72,7 +72,6 @@ export const useUserStore = create<UserStoreState>()(
       name: "user-store",
       partialize: (state) => ({
         sessionToken: state.sessionToken,
-        cachedBookings: state.cachedBookings,
       }),
     }
   )

@@ -112,6 +112,8 @@ export const useFlightStore = create<FlightStoreState>()(
       name: "flight-store",
       partialize: (state) => ({
         searchQuery: state.searchQuery,
+        selectedFlight: state.selectedFlight,
+        selectedSeat: state.selectedSeat,
         currentBookingStep: state.currentBookingStep,
         passengerFormData: {
           ...state.passengerFormData,

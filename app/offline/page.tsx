@@ -10,9 +10,9 @@ export default function OfflinePage() {
         <div className="mb-6">
           <Wifi size={64} className="mx-auto text-gray-300 opacity-50" />
         </div>
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">You're Offline</h1>
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">You&apos;re Offline</h1>
         <p className="text-gray-600 mb-6">
-          It looks like you've lost your internet connection. Some features may be limited.
+          It looks like you&apos;ve lost your internet connection. Some features may be limited.
         </p>
 
         {/* Features Available Offline */}

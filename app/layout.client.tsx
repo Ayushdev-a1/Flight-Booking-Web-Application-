@@ -13,21 +13,30 @@ export function RootLayoutClient({
   children: React.ReactNode;
 }) {
   const [isInitialized, setIsInitialized] = useState(false);
-  const { setUser, setIsAuthenticated } = useUserStore();
+  const { setUser, setIsAuthenticated, setSessionToken } = useUserStore();
   const supabase = createClient();
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
         const {
-          data: { user },
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          setSessionToken(session.access_token);
+        } else {
+          setSessionToken(null);
+        }
+
+        const {
+          data: { user: verifiedUser },
         } = await supabase.auth.getUser();
 
-        if (user) {
+        if (verifiedUser) {
           setUser({
-            id: user.id, 
-            email: user.email || "",
-            user_metadata: user.user_metadata,
+            id: verifiedUser.id,
+            email: verifiedUser.email || "",
+            user_metadata: verifiedUser.user_metadata,
           });
           setIsAuthenticated(true);
         } else {
@@ -47,6 +56,8 @@ export function RootLayoutClient({
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      setSessionToken(session?.access_token ?? null);
+
       if (session?.user) {
         setUser({
           id: session.user.id,
@@ -63,7 +74,7 @@ export function RootLayoutClient({
     return () => {
       subscription?.unsubscribe();
     };
-  }, [supabase, setUser, setIsAuthenticated]);
+  }, [supabase, setUser, setIsAuthenticated, setSessionToken]);
 
   if (!isInitialized) {
     return (

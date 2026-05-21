@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Flight Booking</title>
+  <rect width="512" height="512" rx="96" fill="#0066ff"/>
+  <path
+    d="M429 245c17 9 17 31 0 40l-124 65-22 93c-4 17-27 20-35 5l-39-72-73 38c-14 7-30-5-27-21l18-88-73-41c-15-9-13-32 4-38l82-29 24-86c5-17 28-20 37-5l50 78 83-29c15-5 29 10 22 24l-38 76 109-10Z"
+    fill="#ffffff"
+  />
+  <path
+    d="M230 207 177 95c-8-17 10-35 27-27l41 18 91 111-51 18-55-8Z"
+    fill="#d7e9ff"
+  />
+</svg>

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useUserStore } from "@/store/userStore";
+import { useFlightStore } from "@/store/flightStore";
 import { createClient } from "@/lib/supabase/client";
+import { clearCachedBookings } from "@/lib/bookings/offlineCache";
 import { Menu, X, LogOut, User } from "lucide-react";
 import { useState } from "react";
 
@@ -11,13 +13,16 @@ export default function Navigation() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isAuthenticated, resetStore } = useUserStore();
+  const resetFlightStore = useFlightStore((state) => state.resetStore);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const supabase = createClient();
 
   const handleLogout = async () => {
     try {
       await supabase.auth.signOut();
+      clearCachedBookings(user?.id);
       resetStore();
+      resetFlightStore();
       setIsMenuOpen(false);
       router.push("/");
     } catch (error) { 
