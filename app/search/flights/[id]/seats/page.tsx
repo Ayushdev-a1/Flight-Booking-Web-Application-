@@ -77,7 +77,7 @@ export default function SeatSelectionPage() {
   };
 
   const subscribeToSeats = () => {
-    const channel = supabase
+    supabase
       .channel(`flights:${flightId}`)
       .on(
         "postgres_changes",
@@ -117,12 +117,6 @@ export default function SeatSelectionPage() {
 
     setCurrentBookingStep("passengerDetails");
     router.push(`/search/flights/${flightId}/passengers`);
-  };
-
-  const getSeatColor = (seat: SeatType): string => {
-    if (!seat.is_available) return "bg-gray-300 cursor-not-allowed";
-    if (selectedSeatLocal?.id === seat.id) return "bg-green-500 text-white";
-    return "bg-green-100 hover:bg-green-200 cursor-pointer";
   };
 
   const getSeatClass = (seatClass: string): string => {

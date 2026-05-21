@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import {
+  AUTH_RATE_LIMIT_COOLDOWN_MS,
+  getAuthErrorMessage,
+  getStoredAuthRateLimitRemainingMs,
+  isRateLimitError,
+  storeAuthRateLimitCooldown,
+} from "@/lib/supabase/authErrors";
 import { showToast } from "@/components/common/Toast";
 import { Mail, Lock, ArrowRight, Loader } from "lucide-react";
 
@@ -11,10 +18,46 @@ export default function LoginPage() {
   const router = useRouter();
   const supabase = createClient();
   const [isLoading, setIsLoading] = useState(false);
+  const [isCoolingDown, setIsCoolingDown] = useState(false);
+  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
+
+  useEffect(() => {
+    const remainingCooldownMs = getStoredAuthRateLimitRemainingMs();
+
+    if (remainingCooldownMs > 0) {
+      startCooldown(remainingCooldownMs, false);
+    }
+
+    return () => {
+      if (cooldownTimerRef.current) {
+        clearTimeout(cooldownTimerRef.current);
+      }
+    };
+  }, []);
+
+  const startCooldown = (
+    cooldownMs = AUTH_RATE_LIMIT_COOLDOWN_MS,
+    shouldStoreCooldown = true
+  ) => {
+    setIsCoolingDown(true);
+
+    if (shouldStoreCooldown) {
+      storeAuthRateLimitCooldown(cooldownMs);
+    }
+
+    if (cooldownTimerRef.current) {
+      clearTimeout(cooldownTimerRef.current);
+    }
+
+    cooldownTimerRef.current = setTimeout(() => {
+      setIsCoolingDown(false);
+      cooldownTimerRef.current = null;
+    }, cooldownMs);
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -26,6 +69,11 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isCoolingDown) {
+      showToast(getAuthErrorMessage({ status: 429 }, "login"), "error");
+      return;
+    }
 
     if (!formData.email.trim()) {
       showToast("Please enter your email", "error");
@@ -44,18 +92,24 @@ export default function LoginPage() {
       });
 
       if (error) {
-        showToast(error.message, "error");
+        if (isRateLimitError(error)) {
+          startCooldown();
+        }
+
+        showToast(getAuthErrorMessage(error, "login"), "error");
       } else {
         showToast("Login successful!", "success");
         router.push("/");
       }
     } catch (error) {
       console.error("Login error:", error);
-      showToast("An error occurred during login. Please try again.", "error");
+      showToast(getAuthErrorMessage(error, "login"), "error");
     } finally {
       setIsLoading(false);
     }
   };
+
+  const isSubmitDisabled = isLoading || isCoolingDown;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-400 flex items-center justify-center px-4 py-12">
@@ -85,7 +139,7 @@ export default function LoginPage() {
               onChange={handleChange}
               className="input"
               placeholder="you@example.com"
-              disabled={isLoading}
+              disabled={isSubmitDisabled}
               required
             />
           </div>
@@ -104,7 +158,7 @@ export default function LoginPage() {
               onChange={handleChange}
               className="input"
               placeholder="Your password"
-              disabled={isLoading}
+              disabled={isSubmitDisabled}
               required
             />
           </div>
@@ -112,7 +166,7 @@ export default function LoginPage() {
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isSubmitDisabled}
             className="btn-primary w-full flex items-center justify-center gap-2 mb-4"
           >
             {isLoading ? (

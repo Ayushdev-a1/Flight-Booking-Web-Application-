@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Flight, Seat, SearchQuery, Booking } from "@/types";
+import type { Flight, Seat, SearchQuery } from "@/types";
 
 interface FlightStoreState {
   // Search state
@@ -48,14 +48,6 @@ interface FlightStoreState {
   // Reset
   resetStore: () => void;
 }
-
-const initialSearchQuery: SearchQuery = {
-  origin: "",
-  destination: "",
-  departureDate: "",
-  passengerCount: 1,
-  class: "economy",
-};
 
 export const useFlightStore = create<FlightStoreState>()(
   persist(

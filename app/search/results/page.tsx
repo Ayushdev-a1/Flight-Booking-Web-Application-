@@ -7,7 +7,7 @@ import { useUserStore } from "@/store/userStore";
 import { createClient } from "@/lib/supabase/client";
 import { showToast } from "@/components/common/Toast";
 import { Flight } from "@/types";
-import { Calendar, Clock, Users, ArrowRight, Loader } from "lucide-react";
+import { Clock, ArrowRight, Loader } from "lucide-react";
 
 export default function SearchResultsPage() {
   const router = useRouter();
@@ -61,16 +61,6 @@ export default function SearchResultsPage() {
     setSelectedFlight(flight);
     setCurrentBookingStep("seatSelection");
     router.push(`/search/flights/${flight.id}/seats`);
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(date);
   };
 
   const calculateDuration = (departure: string, arrival: string) => {
